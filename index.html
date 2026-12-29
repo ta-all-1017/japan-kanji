@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>상용한자 2136 · 아는 한자 가려내기</title>
+<style>
+  :root {
+    --bg: #f6f1e7; --card: #fffdf8; --ink: #1d1a16; --muted: #7a7166; --line: #e6dccb;
+    --know: #2f6f4f; --know-bg: #e4f0e8; --dont: #b4442c; --dont-bg: #f7e3dc; --accent: #c98a1b;
+    --serif-jp: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .app { max-width: 720px; margin: 0 auto; padding: 16px 16px calc(120px + env(safe-area-inset-bottom)); }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 15px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+  .tabs { display: flex; gap: 4px; background: #ece4d4; padding: 3px; border-radius: 10px; }
+  .tabs button { border: 0; background: transparent; padding: 6px 12px; border-radius: 8px; font-size: 13px; color: var(--muted); }
+  .tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .06); }
+
+  .progress { margin: 20px 0 14px; }
+  .progress .num { font-size: clamp(36px, 9vw, 52px); font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .progress .num small { font-size: 0.4em; color: var(--muted); font-weight: 500; margin-left: 4px; }
+  .bar { height: 3px; background: var(--line); border-radius: 3px; margin-top: 12px; overflow: hidden; display: flex; }
+  .bar i { display: block; height: 100%; }
+  .bar .k { background: var(--know); } .bar .d { background: var(--dont); }
+  .chips { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .chip { flex: 1 1 0; min-width: 90px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .chip b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .chip span { font-size: 12px; color: var(--muted); }
+  .chip.k b { color: var(--know); } .chip.d b { color: var(--dont); }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px; min-height: 360px;
+    display: flex; flex-direction: column; align-items: center; position: relative; }
+  .meta { align-self: stretch; display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; min-height: 22px; margin-top: 6px; }
+  .tag { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: #f1e8d6; color: #7a5a17; }
+  .tag.koku { background: #efe2f3; color: #6b3a7a; } .tag.trav { background: #e2ecf6; color: #2f5880; }
+  .glyph { font-family: var(--serif-jp); font-size: clamp(120px, 34vw, 180px); line-height: 1.1; margin: 10px 0 4px; }
+  .reveal { border: 1px dashed var(--line); background: transparent; border-radius: 12px; padding: 10px 16px; color: var(--muted); font-size: 14px; }
+  .answer { align-self: stretch; text-align: left; font-size: 15px; line-height: 1.6; }
+  .answer .hun { font-size: 22px; font-weight: 700; text-align: center; margin-bottom: 4px; }
+  .answer .old { text-align: center; color: var(--muted); font-size: 14px; margin-bottom: 10px; }
+  .answer .old b { font-family: var(--serif-jp); font-size: 22px; color: var(--ink); font-weight: 400; }
+  .row { display: grid; grid-template-columns: 52px 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .row > span:first-child { color: var(--muted); font-size: 13px; padding-top: 2px; }
+  .words { list-style: none; margin: 0; padding: 0; }
+  .words li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .words .w { font-family: var(--serif-jp); font-size: 17px; }
+  .words .r { color: var(--accent); font-size: 13px; }
+  .words .g { color: var(--muted); font-size: 12px; }
+
+  .actions { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, var(--bg) 70%, transparent); }
+  .actions .inner { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: 56px 1fr 1fr; gap: 10px; }
+  .btn { border: 0; border-radius: 14px; padding: 16px 10px; font-size: 16px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .btn small { font-size: 11px; font-weight: 500; opacity: .7; }
+  .btn.k { background: var(--know); color: #fff; } .btn.d { background: var(--dont); color: #fff; }
+  .btn.undo { background: var(--card); border: 1px solid var(--line); font-size: 20px; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn:focus-visible, .tabs button:focus-visible, .reveal:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 4px 0 12px; }
+  .toolbar select, .toolbar button { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+  .list { display: grid; gap: 8px; }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: start; }
+  .item .g { font-family: var(--serif-jp); font-size: 44px; line-height: 1; text-align: center; }
+  .item .g small { display: block; font-size: 11px; color: var(--muted); font-family: inherit; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .item .body { font-size: 14px; line-height: 1.55; min-width: 0; }
+  .item .body .h { font-weight: 700; font-size: 15px; }
+  .item .body .rd { color: var(--accent); font-size: 13px; }
+  .item .body .ws { color: var(--muted); font-size: 13px; }
+  .item .body .ws b { font-family: var(--serif-jp); color: var(--ink); font-weight: 400; font-size: 15px; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+  .help { font-size: 12px; color: var(--muted); margin-top: 10px; text-align: center; }
+  .settings { display: grid; gap: 12px; }
+  .settings section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; font-size: 14px; line-height: 1.6; }
+  .settings h2 { font-size: 14px; margin: 0 0 6px; }
+  .settings textarea { width: 100%; min-height: 90px; font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: #fffaf0; }
+  .settings button { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 8px 12px; font-size: 13px; margin-right: 6px; }
+  .settings .danger { color: var(--dont); }
+  [hidden] { display: none !important; }
+  @media (hover: none) { .help { display: none; } }
+  @media (prefers-reduced-motion: no-preference) { .glyph { animation: pop .18s ease-out; } @keyframes pop { from { transform: scale(.96); } } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>상용한자 2136</h1>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-view="quiz" aria-selected="true">가려내기</button>
+      <button role="tab" data-view="list" aria-selected="false">단어장</button>
+      <button role="tab" data-view="settings" aria-selected="false">설정</button>
+    </nav>
+  </header>
+
+  <div class="progress">
+    <div class="num" id="pct">0%<small id="pctSub">0 / 2136</small></div>
+    <div class="bar"><i class="k" id="barK"></i><i class="d" id="barD"></i></div>
+    <div class="chips">
+      <div class="chip k"><b id="cK">0</b><span>안다</span></div>
+      <div class="chip d"><b id="cD">0</b><span>모른다</span></div>
+      <div class="chip"><b id="cL">2136</b><span>남음</span></div>
+    </div>
+    <button id="resultBtn" class="reveal" style="margin-top:10px;width:100%">결과 복사 (Claude에게 붙여 넣기)</button>
+  </div>
+
+  <main id="quiz">
+    <div class="card" id="card"></div>
+    <p class="help">PC: <b>J</b> 또는 → 안다 · <b>F</b> 또는 ← 모른다 · <b>Space</b> 답 보기 · <b>Z</b> 되돌리기</p>
+  </main>
+
+  <main id="list" hidden>
+    <div class="toolbar">
+      <select id="fDay" aria-label="날짜"><option value="">날짜 전체</option></select>
+      <select id="fStatus" aria-label="상태">
+        <option value="dont">모르는 한자</option>
+        <option value="know">아는 한자</option>
+        <option value="todo">아직 안 본 한자</option>
+        <option value="all">전체</option>
+      </select>
+      <select id="fTag" aria-label="분류">
+        <option value="">분류 전체</option>
+        <option value="travel">여행·간판</option>
+        <option value="shape">한국과 모양이 다름</option>
+        <option value="kokuji">일본에서 만든 한자</option>
+      </select>
+      <button id="reQuiz">이 목록 다시 테스트</button>
+      <span id="listCount" style="font-size:13px;color:var(--muted)"></span>
+    </div>
+    <div class="list" id="listBox"></div>
+  </main>
+
+  <main id="settings" hidden>
+    <div class="settings">
+      <section>
+        <h2>기록 옮기기</h2>
+        기록은 이 브라우저에만 저장돼요. 다른 기기로 옮기려면 아래 코드를 복사해서 그 기기의 같은 칸에 붙여 넣으세요.
+        <textarea id="exportBox" readonly></textarea>
+        <button id="copyBtn">코드 복사</button>
+        <textarea id="importBox" placeholder="다른 기기에서 복사한 코드를 붙여 넣기"></textarea>
+        <button id="importBtn">불러오기</button>
+      </section>
+      <section>
+        <h2>모르는 한자 내보내기</h2>
+        <button id="csvBtn">CSV 파일로 저장 (Anki·엑셀용)</button>
+      </section>
+      <section>
+        <h2>처음부터 다시</h2>
+        <button id="resetBtn" class="danger">기록 전체 지우기</button>
+      </section>
+      <section style="font-size:12px;color:var(--muted)">
+        자료: KANJIDIC2·JMdict (EDRDG, CC BY-SA 4.0), libhangul 한자 사전, 위키백과 常用漢字一覧. 빈도는 KANJIDIC2 신문 빈도 순위 기준이며, 빈도 정보가 없는 99자는 뒤쪽에 학년순으로 배치했어요.
+      </section>
+    </div>
+  </main>
+</div>
+
+<div class="actions" id="actions">
+  <div class="inner">
+    <button class="btn undo" id="undoBtn" aria-label="되돌리기">↶</button>
+    <button class="btn d" id="dontBtn">모른다<small>F · ←</small></button>
+    <button class="btn k" id="knowBtn">안다<small>J · →</small></button>
+  </div>
+</div>
+
+<script src="kanji-data.js"></script>
+<script src="days.js"></script>
+<script>
+const KEY = "joyo2136.v1";
+const DATA = window.KANJI;
+const byChar = new Map(DATA.map(d => [d.c, d]));
+const DAYS = window.DAYS ?? {};
+const twHtml = (d, cls) => (DAYS[d.c]?.tw ?? []).map(w => `<b>${esc(w[0])}</b> <span class="${cls}">${esc(w[1])}</span> ${esc(w[2])}`).join(" · ");
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
+let st = load();
+st.marks ??= {};       // { 字: "k" | "d" }
+st.history ??= [];     // 되돌리기용 순서
+st.queue ??= null;     // 다시 테스트할 때 쓰는 목록
+const save = () => localStorage.setItem(KEY, JSON.stringify(st));
+
+let revealed = false;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function pool() { return st.queue ? st.queue.map(c => byChar.get(c)) : DATA; }
+function current() { return pool().find(d => !(d.c in st.marks) || (st.queue && st.retest?.[d.c] !== true)); }
+
+function tagsHtml(d) {
+  const t = [];
+  if (d.travel) t.push('<span class="tag trav">여행·간판</span>');
+  if (d.old) t.push(`<span class="tag">한국 모양 ${esc(d.old)}</span>`);
+  if (d.kokuji) t.push('<span class="tag koku">일본에서 만든 한자</span>');
+  return t.join("");
+}
+const readings = d => [d.on.join("、"), d.kun.join("、")].filter(Boolean).join(" / ");
+
+function renderStats() {
+  const vals = Object.values(st.marks);
+  const k = vals.filter(v => v === "k").length, dn = vals.filter(v => v === "d").length, total = DATA.length;
+  const done = k + dn;
+  $("pct").firstChild.textContent = Math.floor(done / total * 100) + "%";
+  $("pctSub").textContent = `${done} / ${total}`;
+  $("cK").textContent = k; $("cD").textContent = dn; $("cL").textContent = total - done;
+  $("barK").style.width = (k / total * 100) + "%"; $("barD").style.width = (dn / total * 100) + "%";
+}
+
+function renderCard() {
+  const d = current();
+  const card = $("card");
+  $("undoBtn").disabled = !st.history.length;
+  if (!d) {
+    $("knowBtn").disabled = $("dontBtn").disabled = true;
+    card.innerHTML = `<div class="empty" style="margin:auto"><div style="font-size:40px">🎉</div>
+      ${st.queue ? "다시 테스트 끝!" : "2,136자 전부 가려냈어요!"}<br>
+      <button class="reveal" style="margin-top:14px" onclick="${st.queue ? "endRetest()" : "show('list')"}">${st.queue ? "전체 목록으로 돌아가기" : "모르는 한자 단어장 보기"}</button></div>`;
+    return;
+  }
+  $("knowBtn").disabled = $("dontBtn").disabled = false;
+  const answer = revealed ? `
+    <div class="answer">
+      <div class="hun">${esc(d.hun || d.ko || "—")}</div>
+      ${d.hun2?.length ? `<div class="old">다른 음: ${esc(d.hun2.join(" / "))}</div>` : ""}
+      ${d.old ? `<div class="old">한국에서는 <b>${esc(d.old)}</b> 로 써요</div>` : ""}
+      <div class="row"><span>일본 음</span><span>${esc(readings(d) || "—")}</span></div>
+      <div class="row"><span>뜻(영)</span><span>${esc(d.en.join(", "))}</span></div>
+      ${DAYS[d.c]?.tw?.length ? `<div class="row"><span>여행</span><span>${twHtml(d, "r")}</span></div>` : ""}
+      ${d.words.length ? `<div class="row"><span>단어</span><ul class="words">${d.words.map(w => `<li><span class="w">${esc(w[0])}</span><span class="r">${esc(w[1])}</span><span class="g">${esc(w[2])}</span></li>`).join("")}</ul></div>` : ""}
+    </div>` : `<button class="reveal" id="revealBtn">답 보기 (Space)</button>`;
+  card.innerHTML = `
+    <div class="meta"><span>빈도 ${d.rank}위</span><span>${st.queue ? "다시 테스트" : "상용한자"}</span></div>
+    <div class="tags">${tagsHtml(d)}</div>
+    <div class="glyph" lang="ja">${esc(d.c)}</div>
+    ${answer}`;
+  $("revealBtn")?.addEventListener("click", () => { revealed = true; renderCard(); });
+}
+
+function mark(v) {
+  const d = current(); if (!d) return;
+  st.history.push([d.c, st.marks[d.c] ?? null, !!st.queue]);
+  if (st.history.length > 500) st.history.shift();
+  st.marks[d.c] = v;
+  if (st.queue) (st.retest ??= {})[d.c] = true;
+  revealed = false; save(); renderStats(); renderCard();
+}
+function undo() {
+  const h = st.history.pop(); if (!h) return;
+  const [c, prev, inQueue] = h;
+  if (prev === null) delete st.marks[c]; else st.marks[c] = prev;
+  if (inQueue && st.retest) delete st.retest[c];
+  revealed = false; save(); renderStats(); renderCard();
+}
+function endRetest() { st.queue = null; st.retest = null; save(); renderCard(); show("quiz"); }
+
+function filtered() {
+  const s = $("fStatus").value, t = $("fTag").value, day = +$("fDay").value;
+  return DATA.filter(d => {
+    if (day && DAYS[d.c]?.day !== day) return false;
+    const m = st.marks[d.c];
+    if (s === "dont" && m !== "d") return false;
+    if (s === "know" && m !== "k") return false;
+    if (s === "todo" && m) return false;
+    if (t === "travel" && !d.travel) return false;
+    if (t === "shape" && !d.old) return false;
+    if (t === "kokuji" && !d.kokuji) return false;
+    return true;
+  });
+}
+function renderList() {
+  const items = filtered();
+  $("listCount").textContent = `${items.length}자`;
+  $("listBox").innerHTML = items.length ? items.slice(0, 2136).map(d => `
+    <div class="item">
+      <div class="g" lang="ja">${esc(d.c)}<small>${d.rank}위</small></div>
+      <div class="body">
+        <div class="h">${esc(d.hun || d.ko)}${d.old ? ` <span style="color:var(--muted);font-weight:400">(${esc(d.old)})</span>` : ""}</div>
+        ${d.hun2?.length ? `<div class="ws">다른 음: ${esc(d.hun2.join(" / "))}</div>` : ""}
+        <div class="rd">${esc(readings(d))}</div>
+        ${DAYS[d.c]?.tw?.length ? `<div class="ws">여행: ${twHtml(d, "rd")}</div>` : ""}
+        <div class="ws">${d.words.map(w => `<b>${esc(w[0])}</b> ${esc(w[1])}`).join(" · ")}</div>
+        <div class="tags" style="justify-content:flex-start">${tagsHtml(d)}</div>
+      </div>
+    </div>`).join("") : `<div class="empty">해당하는 한자가 없어요.</div>`;
+}
+
+function show(view) {
+  for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-selected", b.dataset.view === view);
+  for (const v of ["quiz", "list", "settings"]) $(v).hidden = v !== view;
+  $("actions").hidden = view !== "quiz";
+  if (view === "list") renderList();
+  if (view === "settings") $("exportBox").value = btoa(unescape(encodeURIComponent(JSON.stringify({ marks: st.marks }))));
+  if (view === "quiz") renderCard();
+}
+
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => show(b.dataset.view)));
+$("knowBtn").addEventListener("click", () => mark("k"));
+$("dontBtn").addEventListener("click", () => mark("d"));
+$("undoBtn").addEventListener("click", undo);
+$("fStatus").addEventListener("change", renderList);
+{
+  const start = new Date(2026, 11, 30), n = Math.max(0, ...Object.values(DAYS).map(v => v.day));
+  for (let i = 1; i <= n; i++) {
+    const dt = new Date(start); dt.setDate(start.getDate() + i - 1);
+    $("fDay").add(new Option(`Day ${i} (${dt.getMonth() + 1}/${dt.getDate()})`, i));
+  }
+  $("fDay").addEventListener("change", () => { if ($("fDay").value) $("fStatus").value = "all"; renderList(); });
+}
+$("fTag").addEventListener("change", renderList);
+$("reQuiz").addEventListener("click", () => {
+  const items = filtered(); if (!items.length) return;
+  st.queue = items.map(d => d.c); st.retest = {}; revealed = false; save(); show("quiz");
+});
+$("copyBtn").addEventListener("click", async () => { await navigator.clipboard.writeText($("exportBox").value); $("copyBtn").textContent = "복사됨"; });
+$("importBtn").addEventListener("click", () => {
+  try {
+    const v = JSON.parse(decodeURIComponent(escape(atob($("importBox").value.trim()))));
+    if (!v.marks || typeof v.marks !== "object") throw 0;
+    st = { marks: v.marks, history: [], queue: null }; save(); renderStats(); $("importBtn").textContent = "불러왔어요";
+  } catch { $("importBtn").textContent = "코드가 올바르지 않아요"; }
+});
+$("resultBtn").addEventListener("click", async () => {
+  const dont = DATA.filter(d => st.marks[d.c] === "d").map(d => d.c).join("");
+  const left = DATA.filter(d => !st.marks[d.c]).length;
+  const text = `[상용한자 결과] 모르는 한자 ${dont.length ? [...dont].length : 0}자, 안 본 한자 ${left}자\n${dont}`;
+  try { await navigator.clipboard.writeText(text); }
+  catch { const t = Object.assign(document.createElement("textarea"), { value: text }); document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); }
+  $("resultBtn").textContent = "복사됐어요. 채팅에 붙여 넣어 주세요";
+});
+$("csvBtn").addEventListener("click", () => {
+  const rows = DATA.filter(d => st.marks[d.c] === "d").map(d =>
+    [d.rank, d.c, d.old, d.hun || d.ko, d.on.join(" "), d.kun.join(" "), d.en.join("; "), d.words.map(w => `${w[0]}(${w[1]})`).join(" ")]);
+  const csv = "\ufeff" + [["빈도", "한자", "한국모양", "훈음", "음독", "훈독", "뜻", "단어"], ...rows]
+    .map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: "모르는한자.csv" });
+  a.click(); URL.revokeObjectURL(a.href);
+});
+$("resetBtn").addEventListener("click", () => {
+  if ($("resetBtn").dataset.armed) { st = { marks: {}, history: [], queue: null }; save(); renderStats(); $("resetBtn").textContent = "지웠어요"; delete $("resetBtn").dataset.armed; }
+  else { $("resetBtn").dataset.armed = 1; $("resetBtn").textContent = "한 번 더 누르면 전부 지워져요"; }
+});
+document.addEventListener("keydown", e => {
+  if ($("quiz").hidden || e.target.matches("input, textarea, select") || e.metaKey || e.ctrlKey) return;
+  const k = e.key.toLowerCase();
+  if (k === "j" || k === "arrowright") mark("k");
+  else if (k === "f" || k === "arrowleft") mark("d");
+  else if (k === "z") undo();
+  else if (k === " ") { e.preventDefault(); revealed = !revealed; renderCard(); }
+});
+
+renderStats(); renderCard();
+</script>
+</body>
+</html>
