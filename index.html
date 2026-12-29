@@ -23,7 +23,9 @@
   .tabs button { border: 0; background: transparent; padding: 6px 12px; border-radius: 8px; font-size: 13px; color: var(--muted); }
   .tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .06); }
 
-  .progress { margin: 20px 0 14px; }
+  .progress { margin: 14px 0 14px; }
+  .daybar { margin-top: 14px; }
+  .daybar select { width: 100%; font-size: 16px; font-weight: 600; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
   .progress .num { font-size: clamp(36px, 9vw, 52px); font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
   .progress .num small { font-size: 0.4em; color: var(--muted); font-weight: 500; margin-left: 4px; }
   .bar { height: 3px; background: var(--line); border-radius: 3px; margin-top: 12px; overflow: hidden; display: flex; }
@@ -100,6 +102,7 @@
     </nav>
   </header>
 
+  <div class="daybar"><select id="daySel" aria-label="공부할 범위"></select></div>
   <div class="progress">
     <div class="num" id="pct">0%<small id="pctSub">0 / 2136</small></div>
     <div class="bar"><i class="k" id="barK"></i><i class="d" id="barD"></i></div>
@@ -201,9 +204,30 @@ function tagsHtml(d) {
 }
 const readings = d => [d.on.join("、"), d.kun.join("、")].filter(Boolean).join(" / ");
 
+const START = new Date(2026, 11, 30);
+const MAX_DAY = Math.max(0, ...Object.values(DAYS).map(v => v.day));
+const dayDate = i => { const dt = new Date(START); dt.setDate(START.getDate() + i - 1); return `${dt.getMonth() + 1}/${dt.getDate()}`; };
+const dayChars = n => DATA.filter(d => DAYS[d.c]?.day === n).map(d => d.c);
+function startDay(v) {
+  if (v === "all") { st.queue = null; st.retest = null; st.day = "all"; }
+  else if (v !== "custom") { st.day = +v; st.queue = dayChars(+v); st.retest = {}; }
+  revealed = false; save(); syncDaySel(); renderStats(); renderCard();
+}
+function syncDaySel() {
+  const c = $("daySel").querySelector('option[value="custom"]');
+  if (c) c.hidden = c.disabled = st.day !== "custom";
+  $("daySel").value = String(st.day ?? (st.queue ? "custom" : "all"));
+}
+
 function renderStats() {
-  const vals = Object.values(st.marks);
-  const k = vals.filter(v => v === "k").length, dn = vals.filter(v => v === "d").length, total = DATA.length;
+  let k, dn, total;
+  if (st.queue) {
+    const done = st.queue.filter(c => st.retest?.[c]);
+    total = st.queue.length; k = done.filter(c => st.marks[c] === "k").length; dn = done.length - k;
+  } else {
+    const vals = Object.values(st.marks);
+    k = vals.filter(v => v === "k").length; dn = vals.filter(v => v === "d").length; total = DATA.length;
+  }
   const done = k + dn;
   $("pct").firstChild.textContent = Math.floor(done / total * 100) + "%";
   $("pctSub").textContent = `${done} / ${total}`;
@@ -217,9 +241,14 @@ function renderCard() {
   $("undoBtn").disabled = !st.history.length;
   if (!d) {
     $("knowBtn").disabled = $("dontBtn").disabled = true;
+    const missed = (st.queue ?? []).filter(c => st.marks[c] === "d");
+    const btn = (label, js) => `<button class="reveal" style="margin:14px 4px 0" onclick="${js}">${label}</button>`;
     card.innerHTML = `<div class="empty" style="margin:auto"><div style="font-size:40px">🎉</div>
-      ${st.queue ? "다시 테스트 끝!" : "2,136자 전부 가려냈어요!"}<br>
-      <button class="reveal" style="margin-top:14px" onclick="${st.queue ? "endRetest()" : "show('list')"}">${st.queue ? "전체 목록으로 돌아가기" : "모르는 한자 단어장 보기"}</button></div>`;
+      ${typeof st.day === "number" ? `Day ${st.day} 끝!` : st.queue ? "다시 테스트 끝!" : "2,136자 전부 가려냈어요!"}
+      ${st.queue ? `<br>모른다 ${missed.length}자` : ""}<br>
+      ${missed.length ? btn("모른 것만 다시", "retryMissed()") : ""}
+      ${typeof st.day === "number" && st.day < MAX_DAY ? btn(`Day ${st.day + 1}로`, `startDay('${st.day + 1}')`) : ""}
+      ${!st.queue ? btn("모르는 한자 단어장 보기", "show('list')") : ""}</div>`;
     return;
   }
   $("knowBtn").disabled = $("dontBtn").disabled = false;
@@ -234,7 +263,7 @@ function renderCard() {
       ${d.words.length ? `<div class="row"><span>단어</span><ul class="words">${d.words.map(w => `<li><span class="w">${esc(w[0])}</span><span class="r">${esc(w[1])}</span><span class="g">${esc(w[2])}</span></li>`).join("")}</ul></div>` : ""}
     </div>` : `<button class="reveal" id="revealBtn">답 보기 (Space)</button>`;
   card.innerHTML = `
-    <div class="meta"><span>빈도 ${d.rank}위</span><span>${st.queue ? "다시 테스트" : "상용한자"}</span></div>
+    <div class="meta"><span>빈도 ${d.rank}위</span><span>${typeof st.day === "number" ? `Day ${st.day} · ${st.queue.filter(c => st.retest?.[c]).length + 1}/${st.queue.length}` : st.queue ? "다시 테스트" : "상용한자"}</span></div>
     <div class="tags">${tagsHtml(d)}</div>
     <div class="glyph" lang="ja">${esc(d.c)}</div>
     ${answer}`;
@@ -256,7 +285,10 @@ function undo() {
   if (inQueue && st.retest) delete st.retest[c];
   revealed = false; save(); renderStats(); renderCard();
 }
-function endRetest() { st.queue = null; st.retest = null; save(); renderCard(); show("quiz"); }
+function retryMissed() {
+  st.queue = st.queue.filter(c => st.marks[c] === "d"); st.retest = {}; st.day = "custom";
+  revealed = false; save(); syncDaySel(); renderStats(); renderCard();
+}
 
 function filtered() {
   const s = $("fStatus").value, t = $("fTag").value, day = +$("fDay").value;
@@ -314,7 +346,7 @@ $("fStatus").addEventListener("change", renderList);
 $("fTag").addEventListener("change", renderList);
 $("reQuiz").addEventListener("click", () => {
   const items = filtered(); if (!items.length) return;
-  st.queue = items.map(d => d.c); st.retest = {}; revealed = false; save(); show("quiz");
+  st.queue = items.map(d => d.c); st.retest = {}; st.day = "custom"; revealed = false; save(); syncDaySel(); renderStats(); show("quiz");
 });
 $("copyBtn").addEventListener("click", async () => { await navigator.clipboard.writeText($("exportBox").value); $("copyBtn").textContent = "복사됨"; });
 $("importBtn").addEventListener("click", () => {
@@ -353,6 +385,17 @@ document.addEventListener("keydown", e => {
   else if (k === " ") { e.preventDefault(); revealed = !revealed; renderCard(); }
 });
 
+{
+  const sel = $("daySel");
+  for (let i = 1; i <= MAX_DAY; i++) sel.add(new Option(`Day ${i} · ${dayDate(i)} · ${dayChars(i).length}자${i <= 7 ? " (여행 한자)" : ""}`, i));
+  sel.add(new Option("직접 고른 목록 다시 테스트", "custom"));
+  sel.add(new Option("전체 2,136자 가려내기", "all"));
+  sel.addEventListener("change", () => startDay(sel.value));
+  if (st.day === undefined) {  // 처음 열면 오늘 날짜의 Day로 시작
+    const today = Math.floor((new Date().setHours(0, 0, 0, 0) - START) / 864e5) + 1;
+    startDay(String(Math.min(Math.max(today, 1), MAX_DAY)));
+  } else syncDaySel();
+}
 renderStats(); renderCard();
 </script>
 </body>
