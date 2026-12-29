@@ -174,13 +174,15 @@
   </div>
 </div>
 
-<script src="kanji-data.js"></script>
-<script src="days.js"></script>
+<script src="kanji-data.js?v=2"></script>
+<script src="days.js?v=2"></script>
 <script>
 const KEY = "joyo2136.v1";
 const DATA = window.KANJI;
 const byChar = new Map(DATA.map(d => [d.c, d]));
 const DAYS = window.DAYS ?? {};
+const WORD_KO = window.WORD_KO ?? {};
+const gloss = w => WORD_KO[w[0]] ?? w[2];
 const twHtml = (d, cls) => (DAYS[d.c]?.tw ?? []).map(w => `<b>${esc(w[0])}</b> <span class="${cls}">${withKo(w[1])}</span> ${esc(w[2])}`).join(" · ");
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
 let st = load();
@@ -291,7 +293,7 @@ function renderCard() {
       <div class="row"><span>일본 음</span><span>${readingsHtml(d) || "—"}</span></div>
       <div class="row"><span>뜻(영)</span><span>${esc(d.en.join(", "))}</span></div>
       ${DAYS[d.c]?.tw?.length ? `<div class="row"><span>여행</span><span>${twHtml(d, "r")}</span></div>` : ""}
-      ${d.words.length ? `<div class="row"><span>단어</span><ul class="words">${d.words.map(w => `<li><span class="w">${esc(w[0])}</span><span class="r">${withKo(w[1])}</span><span class="g">${esc(w[2])}</span></li>`).join("")}</ul></div>` : ""}
+      ${d.words.length ? `<div class="row"><span>단어</span><ul class="words">${d.words.map(w => `<li><span class="w">${esc(w[0])}</span><span class="r">${withKo(w[1])}</span><span class="g">${esc(gloss(w))}</span></li>`).join("")}</ul></div>` : ""}
     </div>` : `<button class="reveal" id="revealBtn">답 보기 (Space)</button>`;
   card.innerHTML = `
     <div class="meta"><span>빈도 ${d.rank}위</span><span>${typeof st.day === "number" ? `Day ${st.day} · ${st.queue.filter(c => st.retest?.[c]).length + 1}/${st.queue.length}` : st.queue ? "다시 테스트" : "상용한자"}</span></div>
@@ -346,7 +348,7 @@ function renderList() {
         ${d.hun2?.length ? `<div class="ws">다른 음: ${esc(d.hun2.join(" / "))}</div>` : ""}
         <div class="rd">${readingsHtml(d)}</div>
         ${DAYS[d.c]?.tw?.length ? `<div class="ws">여행: ${twHtml(d, "rd")}</div>` : ""}
-        <div class="ws">${d.words.map(w => `<b>${esc(w[0])}</b> ${withKo(w[1])}`).join(" · ")}</div>
+        <div class="ws">${d.words.map(w => `<b>${esc(w[0])}</b> ${withKo(w[1])}${WORD_KO[w[0]] ? ` ${esc(WORD_KO[w[0]])}` : ""}`).join(" · ")}</div>
         <div class="tags" style="justify-content:flex-start">${tagsHtml(d)}</div>
       </div>
     </div>`).join("") : `<div class="empty">해당하는 한자가 없어요.</div>`;
